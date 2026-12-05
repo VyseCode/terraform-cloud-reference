@@ -1,37 +1,23 @@
 import { Types } from "mongoose";
 import { Resource, Run, Workspace } from "@/lib/models";
+import { makeSafePlan } from "@/lib/plan";
 
 export async function createSimulatedRun(workspaceId: string) {
   if (!Types.ObjectId.isValid(workspaceId)) throw new Error("Workspace not found");
   const workspace = await Workspace.findByIdAndUpdate(workspaceId, { $inc: { latestRunNumber: 1 } }, { new: true });
   if (!workspace) throw new Error("Workspace not found");
   const runNumber = workspace.latestRunNumber;
-  const vpc = await Resource.findOne({ workspaceId: workspace._id, address: "aws_vpc.core" }).lean();
-  const before = vpc?.attributes ?? { cidr_block: "10.40.0.0/16", environment: "demo" };
-  const after = { ...before, tags: { simulation: "local-only", revision: "plan-" + runNumber } };
-  const changes = [
-    { action: "update", address: "aws_vpc.core", type: "aws_vpc", name: "core", before, after },
-    { action: "create", address: "demo_service.application", type: "demo_service", name: "application", before: null, after: { tier: "web", simulated: true, revision: "plan-" + runNumber } },
-  ];
-  const planOutput = [
-    "Terraform Cloud Reference · SIMULATED PLAN",
-    "────────────────────────────────────────────",
-    "No Terraform CLI, providers, cloud APIs, or infrastructure targets were used.",
-    "Workspace: " + workspace.name + "  ·  Run: #" + runNumber,
-    "",
-    "Plan: 1 to add, 1 to change, 0 to destroy.",
-    "",
-    "~ aws_vpc.core",
-    "  ~ tags.simulation = \"local-only\"",
-    "  + tags.revision  = \"plan-" + runNumber + "\"",
-    "",
-    "+ demo_service.application",
-    "  + tier      = \"web\"",
-    "  + simulated = true",
-    "",
-    "This output is deterministic demonstration data. Approve only changes the local reference database. No real apply is possible.",
-  ].join("\n");
-  const run = await Run.create({ workspaceId: workspace._id, workspaceName: workspace.name, runNumber, status: "planned", message: "Simulated plan · awaiting review", initiator: "workspace-admin", source: "UI · local simulation", changes, planOutput });
+  const [vpc, service] = await Promise.all([
+    Resource.findOne({ workspaceId: workspace._id, address: "aws_vpc.core" }).lean(),
+    Resource.findOne({ workspaceId: workspace._id, address: "demo_service.application" }).lean(),
+  ]);
+  const plan = makeSafePlan(
+    workspace.name,
+    runNumber,
+    vpc?.attributes as Record<string, unknown> | undefined,
+    service?.attributes as Record<string, unknown> | undefined,
+  );
+  const run = await Run.create({ workspaceId: workspace._id, workspaceName: workspace.name, runNumber, status: "planned", message: "Simulated plan · awaiting review", initiator: "workspace-admin", source: "UI · local simulation", changes: plan.changes, planOutput: plan.output });
   return run;
 }
 

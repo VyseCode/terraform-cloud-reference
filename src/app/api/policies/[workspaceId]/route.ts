@@ -12,7 +12,7 @@ export async function GET(_request: NextRequest, context: Context) {
 }
 export async function PATCH(request: NextRequest, context: Context) {
   try { await connectDB(); const { workspaceId } = await context.params; if (!Types.ObjectId.isValid(workspaceId)) return NextResponse.json({ error: "Workspace not found" }, { status: 404 }); const parsed = policyInput.safeParse(await request.json()); if (!parsed.success) return NextResponse.json({ error: "Invalid policy settings" }, { status: 400 });
-    const current = await Workspace.findById(workspaceId); if (!current) return NextResponse.json({ error: "Workspace not found" }, { status: 404 }); const old = new Map(current.policyChecks.map((check) => [check.name, check.description]));
+    const current = await Workspace.findById(workspaceId); if (!current) return NextResponse.json({ error: "Workspace not found" }, { status: 404 }); const old = new Map<string, string>((current.policyChecks as Array<{ name: string; description: string }>).map((check) => [check.name, check.description]));
     current.policyChecks = parsed.data.checks.map((check) => ({ ...check, description: old.get(check.name) ?? check.name, updatedAt: new Date() })); await current.save(); await recordAudit("policy.settings.updated", "workspace", workspaceId, "Updated policy settings for " + current.name); return NextResponse.json(plain(current.toObject()));
   } catch (error) { return apiError(error); }
 }

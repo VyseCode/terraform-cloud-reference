@@ -16,6 +16,8 @@ async function seed() {
   await connectDB();
   await Organization.updateOne({ slug: "acme-platform" }, { $setOnInsert: { name: "Acme Platform", slug: "acme-platform", description: "Platform engineering organization" } }, { upsert: true });
   await Project.updateOne({ slug: "platform" }, { $setOnInsert: { name: "Platform", slug: "platform", orgSlug: "acme-platform", description: "Shared platform services" } }, { upsert: true });
+  await Project.updateOne({ slug: "applications" }, { $setOnInsert: { name: "Applications", slug: "applications", orgSlug: "acme-platform", description: "Application environments and services" } }, { upsert: true });
+  await Project.updateOne({ slug: "security" }, { $setOnInsert: { name: "Security", slug: "security", orgSlug: "acme-platform", description: "Security controls and compliance workspaces" } }, { upsert: true });
 
   const workspaceSeeds = [
     { name: "production-network", description: "Shared network foundations", projectName: "Platform", tags: ["network", "production"], latestRunNumber: 36 },

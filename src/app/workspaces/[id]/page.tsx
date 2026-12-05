@@ -10,8 +10,7 @@ type Detail = { workspace: Workspace; resources: Resource[]; runs: Run[] };
 type Tab = "overview" | "variables" | "state" | "runs";
 export default function WorkspaceDetailPage() {
   const params = useParams<{ id: string }>(); const router = useRouter(); const id = params.id; const [data, setData] = useState<Detail | null>(null); const [tab, setTab] = useState<Tab>("overview"); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [planning, setPlanning] = useState(false); const [variableVersion, setVariableVersion] = useState(0); const { notify, toast } = useToast();
-  const load = () => api<Detail>("/api/workspaces/" + id).then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false));
-  useEffect(() => { void load(); }, [id]);
+  useEffect(() => { let active = true; api<Detail>("/api/workspaces/" + id).then((result) => { if (active) setData(result); }).catch((e) => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [id]);
   async function plan() { if (!data) return; setPlanning(true); setError(""); try { const run = await api<Run>("/api/workspaces/" + id + "/runs", { method: "POST" }); notify("Deterministic simulated plan created"); router.push("/runs/" + run._id); } catch (e) { setError(e instanceof Error ? e.message : "Could not create plan"); } finally { setPlanning(false); } }
   if (loading) return <Loading/>; if (!data) return <><PageHeading title="Workspace unavailable"/><ErrorMessage message={error || "Workspace not found"}/></>;
   const { workspace, resources, runs } = data; const versions = [...workspace.variableVersions].sort((a, b) => b.version - a.version); const selectedVersion = versions[variableVersion] ?? versions[0];

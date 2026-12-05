@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Workspace } from "@/lib/types";
-import { Badge, ErrorMessage, Loading, Notice, PageHeading, StatusBadge, useToast } from "@/components/Shared";
+import { Badge, ErrorMessage, Loading, Notice, PageHeading, useToast } from "@/components/Shared";
 
 type Draft = { name: string; description: string; projectName: string; terraformVersion: string; workingDirectory: string; tags: string };
 const blank: Draft = { name: "", description: "", projectName: "Platform", terraformVersion: "1.9.8", workingDirectory: "/", tags: "" };
 export default function WorkspacesPage() {
   const [rows, setRows] = useState<Workspace[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [search, setSearch] = useState(""); const [modal, setModal] = useState(false); const [editing, setEditing] = useState<Workspace | null>(null); const [draft, setDraft] = useState<Draft>(blank); const [saving, setSaving] = useState(false); const { notify, toast } = useToast();
-  const load = () => api<Workspace[]>("/api/workspaces").then(setRows).catch((e) => setError(e.message)).finally(() => setLoading(false));
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { let active = true; api<Workspace[]>("/api/workspaces").then((data) => { if (active) setRows(data); }).catch((e) => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, []);
   function open(workspace?: Workspace) { setEditing(workspace ?? null); setDraft(workspace ? { name: workspace.name, description: workspace.description, projectName: workspace.projectName, terraformVersion: workspace.terraformVersion, workingDirectory: workspace.workingDirectory, tags: workspace.tags.join(", ") } : blank); setModal(true); setError(""); }
   async function submit(event: FormEvent) { event.preventDefault(); setSaving(true); setError(""); try { const body = { ...draft, tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean) }; const result = await api<Workspace>(editing ? "/api/workspaces/" + editing._id : "/api/workspaces", { method: editing ? "PATCH" : "POST", body: JSON.stringify(body) }); setRows((current) => editing ? current.map((row) => row._id === result._id ? result : row) : [...current, result].sort((a, b) => a.name.localeCompare(b.name))); setModal(false); notify(editing ? "Workspace updated" : "Workspace created"); } catch (e) { setError(e instanceof Error ? e.message : "Unable to save workspace"); } finally { setSaving(false); } }
   const visible = rows.filter((row) => (row.name + " " + row.description + " " + row.projectName + " " + row.tags.join(" ")).toLowerCase().includes(search.toLowerCase()));
